@@ -88,7 +88,7 @@ Quedate hasta el final que te digo qué hacer.</textarea>
   <video id="vid" playsinline muted autoplay></video>
   <div id="err" class="hide"></div>
   <div id="tp"><div id="sc"><div class="pt"></div><div id="sx"></div><div class="pb"></div></div><div id="mark"></div></div>
-  <div id="top"><span id="time">00:00</span></div>
+  <div id="top"><span id="time">00:00</span><span id="res" style="background:rgba(0,0,0,.5);border-radius:8px;padding:2px 10px;font-size:13px"></span></div>
   <div id="cnt" class="hide"></div>
   <div id="bar">
     <div id="set" class="hide">
@@ -96,7 +96,7 @@ Quedate hasta el final que te digo qué hacer.</textarea>
       <div class="ctl"><span>Letra</span><input type="range" id="fs" min="18" max="64" step="2" value="30"><output id="fsO"></output></div>
       <div class="ctl"><span>Alto texto</span><input type="range" id="hh" min="20" max="70" value="38"><output id="hhO"></output></div>
       <div class="ctl"><span>Fondo</span><input type="range" id="op" min="0" max="90" step="5" value="55"><output id="opO"></output></div>
-      <div class="row" style="margin-top:4px"><button id="mir">Espejo</button><button id="flipCam">Cámara: frontal</button><button id="q">Calidad: 1080p</button></div>
+      <div class="row" style="margin-top:4px"><button id="mir">Espejo</button><button id="flipCam">Cámara: frontal</button></div>
     </div>
     <div id="main">
       <button id="back">✕</button>
@@ -120,7 +120,7 @@ Quedate hasta el final que te digo qué hacer.</textarea>
 {
 const $=i=>document.getElementById(i);
 const st={g(k,d){try{const v=localStorage.getItem('pnm_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},s(k,v){try{localStorage.setItem('pnm_'+k,JSON.stringify(v))}catch(e){}}};
-let S=Object.assign({spd:8,fs:30,hh:38,op:55,mir:false,face:'user',q:1080},st.g('set',{}));if(!st.g('v2',0)){S.spd=8;st.s('v2',1)}
+let S=Object.assign({spd:8,fs:30,hh:38,op:55,mir:false,face:'user',q:1080},st.g('set',{}));S.q=1080;if(!st.g('v2',0)){S.spd=8;st.s('v2',1)}
 let scripts=st.g('scripts',[]),cur=st.g('cur',null);
 const dr=st.g('draft',null);if(dr){$('txt').value=dr.t;$('title').value=dr.n||''}
 function info(){const w=$('txt').value.trim().split(/\s+/).filter(Boolean).length,m=w/140;$('info').textContent=w+' palabras · ~'+(m<1?Math.max(1,Math.round(m*60))+' seg':m.toFixed(1).replace('.',',')+' min')}
@@ -138,7 +138,7 @@ $('list').onclick=e=>{const o=e.target.dataset.o,d=e.target.dataset.d;if(o){cons
 const R=document.documentElement.style;
 function apply(){$('sx').style.fontSize=S.fs+'px';$('mark').style.marginTop=(S.fs*0.65-9)+'px';R.setProperty('--h',S.hh+'%');R.setProperty('--op',S.op/100);$('sx').classList.toggle('mir',S.mir);$('vid').classList.toggle('front',S.face==='user');
 for(const k of['spd','fs','hh','op']){$(k).value=S[k];$(k+'O').textContent=S[k]+(k==='hh'||k==='op'?'%':'')}
-$('mir').classList.toggle('acc',S.mir);$('flipCam').textContent='Cámara: '+(S.face==='user'?'frontal':'trasera');$('q').textContent='Calidad: '+(S.q===2160?'4K':'1080p');st.s('set',S)}
+$('mir').classList.toggle('acc',S.mir);$('flipCam').textContent='Cámara: '+(S.face==='user'?'frontal':'trasera');st.s('set',S)}
 for(const k of['spd','fs','hh','op'])$(k).oninput=e=>{S[k]=+e.target.value;apply()};
 $('mir').onclick=()=>{S.mir=!S.mir;apply()};
 $('cfg').onclick=()=>$('set').classList.toggle('hide');
@@ -148,14 +148,17 @@ let stream=null,wake=null;
 async function openCam(){
   if(stream)stream.getTracks().forEach(t=>t.stop());
   $('err').classList.add('hide');
-  const w=S.q===2160?2160:1080,h=S.q===2160?3840:1920;
+  // iOS mide la cámara en horizontal: pedir 3840x2160 / 1920x1080 y el sistema lo rota
+  const w=S.q===2160?3840:1920,h=S.q===2160?2160:1080;
   try{
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:S.face,width:{ideal:w},height:{ideal:h},frameRate:{ideal:30}},audio:{echoCancellation:true,noiseSuppression:true}});
+    const tr=stream.getVideoTracks()[0];
+    try{const c=tr.getCapabilities?.();if(c?.width?.max){const W=Math.min(c.width.max,w),H=Math.min(c.height.max,h);await tr.applyConstraints({width:{ideal:W},height:{ideal:H},frameRate:{ideal:30}})}}catch(e){}
     $('vid').srcObject=stream;
+    const g=tr.getSettings();$('res').textContent=g.width&&g.height?Math.max(g.width,g.height)+'×'+Math.min(g.width,g.height):'';
   }catch(e){$('err').textContent='No pude abrir la cámara. Abrí esta página en Safari y tocá "Permitir" cuando te pida cámara y micrófono. (Ajustes › Safari › Cámara / Micrófono › Preguntar)';$('err').classList.remove('hide')}
 }
 $('flipCam').onclick=()=>{if(recOn)return;S.face=S.face==='user'?'environment':'user';apply();openCam()};
-$('q').onclick=()=>{if(recOn)return;S.q=S.q===2160?1080:2160;apply();openCam()};
 $('go').onclick=async()=>{const t=$('txt').value.trim();if(!t){$('txt').focus();return}
   $('sx').textContent=t;$('edit').classList.add('hide');$('cam').classList.remove('hide');$('sc').scrollTop=0;apply();openCam();
   try{wake=await navigator.wakeLock?.request('screen')}catch(e){}};
@@ -180,7 +183,7 @@ function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60)
 function startRec(){
   if(!stream)return;
   const m=mime();chunks=[];
-  try{mr=new MediaRecorder(stream,m?{mimeType:m,videoBitsPerSecond:S.q===2160?35e6:12e6}:{})}catch(e){mr=new MediaRecorder(stream)}
+  try{mr=new MediaRecorder(stream,m?{mimeType:m,videoBitsPerSecond:S.q===2160?40e6:16e6,audioBitsPerSecond:192e3}:{})}catch(e){mr=new MediaRecorder(stream)}
   mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   mr.onstop=()=>{blob=new Blob(chunks,{type:mr.mimeType||m||'video/mp4'});if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);$('out').src=url;$('done').classList.remove('hide')};
   mr.start(1000);recOn=true;$('rec').classList.add('on');$('time').classList.add('on');t0=Date.now();
